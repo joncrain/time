@@ -1,5 +1,5 @@
-i18n_title: time.report.title
-not_null_column: timezone
+i18n_title: time.listing.title
+js_link: module/time/js/time
 table:
     -   column: machine.computer_name
         i18n_header: listing.computername
@@ -11,18 +11,26 @@ table:
         i18n_header: time.column.timezone
     -   column: time.networktime_status
         i18n_header: time.column.networktime_status
-        formatter: binaryYesNo
+        formatter: formatTimeNetworkTimeStatus
+        filter: timeNetworktimeStatusFilter
     -   column: time.autotimezone
         i18n_header: time.column.autotimezone
-        formatter: binaryYesNo
+        formatter: formatTimeAutoTimezone
+        filter: timeAutotimezoneFilter
+    -   column: time.automatic_time_only_enabled
+        i18n_header: time.column.automatic_time_only_enabled
+        formatter: formatTimeYesNo
+        filter: timeAutomaticTimeOnlyFilter
+    -   column: time.automatic_time_zone_enabled
+        i18n_header: time.column.automatic_time_zone_enabled
+        formatter: formatTimeYesNo
+        filter: timeAutomaticTimeZoneFilter
     -   column: time.networktime_server
         i18n_header: time.column.networktime_server
     -   column: time.location_enabled
         i18n_header: time.column.location_enabled
-        formatter: binaryYesNo
-    -   column: time.automatic_time_only_enabled
-        i18n_header: time.automatic_time_only_enabled
-        formatter: binaryYesNo
-    -   column: time.automatic_time_zone_enabled
-        i18n_header: time.automatic_time_zone_enabled
-        formatter: binaryYesNo
+        formatter: formatTimeLocationEnabled
+        filter: timeLocationEnabledFilter
+    -   column: time.cur_local_time
+        i18n_header: time.column.cur_local_time
+
