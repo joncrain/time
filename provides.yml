@@ -1,4 +1,3 @@
-icon: fa-clock-o
 client_tabs:
     time:
         view: time_tab
