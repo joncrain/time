@@ -20,3 +20,4 @@ class Time_model extends Eloquent
       'automatic_time_zone_enabled',
     ];
 }
+

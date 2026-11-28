@@ -2,12 +2,15 @@ type: button
 widget_id: time-networktime_status-button-widget
 api_url: /module/time/get_list/networktime_status
 i18n_title: time.widget.networktime_status_title
-icon: fa-sitemap
+i18n_tooltip: "Network time status. Red: network time disabled, Green: enabled."
+icon: fa-clock
 listing_link: /show/listing/time/time
 buttons:
   - label: "0"
     i18n_label: off
     class: btn-danger
+    search_component: time_networktime_status_off
   - label: "1"
     i18n_label: on
     class: btn-success
+    search_component: time_networktime_status_on

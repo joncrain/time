@@ -17,7 +17,6 @@ class TimeTmauto extends Migration
             $table->boolean('automatic_time_zone_enabled')->nullable();
         });
 
-        // Create indexes
         $capsule::schema()->table($this->tableName, function (Blueprint $table) {
             $table->index('automatic_time_only_enabled');
             $table->index('automatic_time_zone_enabled');

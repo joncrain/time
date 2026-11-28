@@ -11,7 +11,7 @@ class TimeAdd extends Migration
     public function up()
     {
         $capsule = new Capsule();
-
+        
         $capsule::schema()->table($this->tableName, function (Blueprint $table) {
             $table->string('cur_local_time')->nullable();
             $table->boolean('location_enabled')->nullable();

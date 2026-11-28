@@ -2,12 +2,15 @@ type: button
 widget_id: time-autotimezone-button-widget
 api_url: /module/time/get_list/autotimezone
 i18n_title: time.widget.autotimezone_title
-icon: fa-clock-o
+i18n_tooltip: "Automatic timezone status. Red: automatic timezone disabled, Green: enabled."
+icon: fa-globe
 listing_link: /show/listing/time/time
 buttons:
   - label: "0"
     i18n_label: off
     class: btn-danger
+    search_component: time_autotimezone_off
   - label: "1"
     i18n_label: on
     class: btn-success
+    search_component: time_autotimezone_on

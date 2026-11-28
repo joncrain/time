@@ -19,69 +19,105 @@ def get_pref_value(key, domain):
 
 def systemsetup(command):
     cmd = ["/usr/sbin/systemsetup", "-%s" % command ] 
-    output = subprocess.check_output(cmd) 
-    output = output.decode().split(':')
-    setting = output[1].strip()
-    return setting
-
-def read_defaults(domain, key):
-    cmd = ["/usr/bin/defaults", "read", domain, key ]
     try:
-        proc = subprocess.Popen(cmd, shell=False, bufsize=-1,
-                                stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        (output, unused_error) = proc.communicate()
-        output = output.decode().strip()
-        return output
-    except subprocess.CalledProcessError:
+        output = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+        output_str = output.decode()
+        # Check for error messages
+        if 'need administrator access' in output_str.lower() or 'exiting!' in output_str.lower():
+            return ""
+        output = output_str.split(':')
+        if len(output) >= 2:
+            setting = output[1].strip()
+            return setting
+        else:
+            # If output doesn't have expected format, return empty
+            return ""
+    except subprocess.CalledProcessError as e:
+        # If command fails, try to extract info from error output
+        error_output = e.output.decode() if e.output else str(e)
+        # Check for error messages
+        if 'need administrator access' in error_output.lower() or 'exiting!' in error_output.lower():
+            return ""
+        if ':' in error_output:
+            parts = error_output.split(':')
+            if len(parts) >= 2:
+                return parts[1].strip()
+        return ""
+    except Exception:
         return ""
 
-def get_timeserver():
-    cmd = ["/usr/sbin/systemsetup", "-getnetworktimeserver"]
+def get_location_enabled():
+    cmd = ["defaults", "read", "/var/db/locationd/Library/Preferences/ByHost/com.apple.locationd", "LocationServicesEnabled"]
     try:
-        proc = subprocess.Popen(cmd, shell=False, bufsize=-1,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        (output, unused_error) = proc.communicate()
-        output = output.decode().replace("Network Time Server: ", "").strip()
-        return output
+        output = subprocess.check_output(cmd).strip()
+        location_enabled = output.decode("utf-8")
     except subprocess.CalledProcessError:
+        location_enabled = "Error"
+    return location_enabled
+
+def read_timed_bool(key):
+    """Read TMAutomatic* as 0/1, or '' if unset.
+
+    Prefer CFPreferences (covers Managed Preferences / MDM), then fall back to
+    timed's own preferences plist (needs root). Omit empty results from output
+    so the processor leaves NULL rather than coercing '' to 0/No.
+    """
+    pref = CFPreferencesCopyAppValue(key, 'com.apple.timed')
+    if pref is not None:
+        return "1" if bool(pref) else "0"
+
+    path = "/private/var/db/timed/Library/Preferences/com.apple.timed.plist"
+    try:
+        output = subprocess.check_output(
+            ["/usr/bin/defaults", "read", path, key],
+            stderr=subprocess.DEVNULL
+        ).decode().strip().lower()
+        if output in ("1", "true", "yes"):
+            return "1"
+        if output in ("0", "false", "no"):
+            return "0"
+        return ""
+    except (subprocess.CalledProcessError, OSError):
         return ""
 
 def main():
     """Main"""
+    # Create cache dir if it does not exist
+    cachedir = '%s/cache' % os.path.dirname(os.path.realpath(__file__))
+    if not os.path.exists(cachedir):
+        os.makedirs(cachedir)
+    separator = "="
 
     timezone = systemsetup('gettimezone')
     networktime_status = bool(systemsetup('getusingnetworktime'))
-    networktime_server = systemsetup('getnetworktimeserver')
-    networktime_server = get_timeserver()
+    networktime_server = []
+    # Get network time server from /etc/ntp.conf if it exists
+    # Note: systemsetup -getnetworktimeserver doesn't work when ntp.conf is missing
+    if os.path.exists('/etc/ntp.conf'):
+        with open('/etc/ntp.conf', 'r') as reader:
+            for line in reader.readlines():
+                line = line.strip()
+                if line and not line.startswith('#') and len(line.split()) >= 2:
+                    networktime_server.append(line.split()[1])
+    networktime_server = (', '.join(networktime_server)) if networktime_server else ''
     autotimezone = bool(get_pref_value('Active', 'com.apple.timezone.auto'))
-
-    # Check if we're setting the preferences by profile or not
-    if os.path.isfile("/Library/Managed Preferences/com.apple.timed.plist"):
-
-        # Make sure TMAutomaticTimeOnlyEnabled is actually set
-        automatic_time_only_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeOnlyEnabled")
-        if automatic_time_only_enabled != "1" and TMAutomaticTimeOnlyEnabled != "0":
-            automatic_time_only_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeOnlyEnabled")
-
-        # Make sure TMAutomaticTimeZoneEnabled is actually set
-        automatic_time_zone_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeZoneEnabled")
-        if automatic_time_zone_enabled != "1" and automatic_time_zone_enabled != "0":
-            automatic_time_zone_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeZoneEnabled")
-    else:
-        automatic_time_only_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeOnlyEnabled")
-        automatic_time_zone_enabled = read_defaults("/private/var/db/timed/Library/Preferences/com.apple.timed.plist", "TMAutomaticTimeZoneEnabled")
-
+    automatic_time_only_enabled = read_timed_bool('TMAutomaticTimeOnlyEnabled')
+    automatic_time_zone_enabled = read_timed_bool('TMAutomaticTimeZoneEnabled')
+    
     # Get current local time
-    cur_local_time = datetime.now().strftime("%H:%M:%S")
+    # tested with python 3.12.1
+    try:
+        cur_local_time = datetime.now().strftime("%H:%M:%S")
+    except AttributeError as e:
+        # Handle Python 3.12 compatibility issues
+        import time as time_module
+        cur_local_time = time_module.strftime("%H:%M:%S", time_module.localtime())
 
     # Get location services enabled status
-    location_enabled = read_defaults("/var/db/locationd/Library/Preferences/ByHost/com.apple.locationd", "LocationServicesEnabled")
+    location_enabled = get_location_enabled()
 
     # Write memory results to cache
-    cachedir = '%s/cache' % os.path.dirname(os.path.realpath(__file__))
     output_file = os.path.join(cachedir, 'time.txt')
-    separator = "="
     with open(output_file, "w") as f:
         f.write("timezone %s %s\n" % (separator, timezone))
         f.write("networktime_status %s %s\n" % (separator, int(networktime_status)))
@@ -89,9 +125,10 @@ def main():
         f.write("autotimezone %s %s\n" % (separator, int(autotimezone)))
         f.write("cur_local_time %s %s\n" % (separator, cur_local_time))
         f.write("location_enabled %s %s\n" % (separator, location_enabled))
-        f.write("automatic_time_only_enabled %s %s\n" % (separator, automatic_time_only_enabled))
-        f.write("automatic_time_zone_enabled %s %s\n" % (separator, automatic_time_zone_enabled))
-        f.close()
+        if automatic_time_only_enabled in ("0", "1"):
+            f.write("automatic_time_only_enabled %s %s\n" % (separator, automatic_time_only_enabled))
+        if automatic_time_zone_enabled in ("0", "1"):
+            f.write("automatic_time_zone_enabled %s %s\n" % (separator, automatic_time_zone_enabled))
 
 if __name__ == "__main__":
     main()

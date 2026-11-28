@@ -2,6 +2,9 @@ type: bargraph
 widget_id: time-timezone-bargraph-widget
 api_url: /module/time/get_list/timezone
 i18n_title: time.widget.timezone_title
+i18n_tooltip: "Timezone distribution"
 icon: fa-globe
 listing_link: /show/listing/time/time
+search_component: e.data.label
+quote_search: true
 margin: {left: 150}
